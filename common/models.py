@@ -15,3 +15,16 @@ class Attachment(models.Model):
 
     class Meta:
         db_table = "attachments"
+
+
+class ApprovalRequest(models.Model):
+    STATUS = [("pending", "Pending"), ("approved", "Approved"), ("rejected", "Rejected"), ("cancelled", "Cancelled")]
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name="approval_requests")
+    requested_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name="approval_requests")
+    action = models.CharField(max_length=64)
+    payload = models.JSONField(default=dict)
+    status = models.CharField(max_length=16, choices=STATUS, default="pending")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "approval_requests"
