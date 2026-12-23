@@ -40,3 +40,41 @@ class FiscalPeriod(models.Model):
         db_table = "fiscal_periods"
         unique_together = ("organization", "name")
         ordering = ["start_date"]
+
+
+class JournalStatus(models.TextChoices):
+    DRAFT = "draft", "Draft"
+    SUBMITTED = "submitted", "Submitted"
+    APPROVED = "approved", "Approved"
+    POSTED = "posted", "Posted"
+    REVERSED = "reversed", "Reversed"
+
+
+class JournalEntry(models.Model):
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name="journals")
+    period = models.ForeignKey(FiscalPeriod, on_delete=models.PROTECT, related_name="journals")
+    number = models.CharField(max_length=32)
+    date = models.DateField()
+    narration = models.TextField(blank=True)
+    status = models.CharField(max_length=16, choices=JournalStatus.choices, default=JournalStatus.DRAFT)
+    reversal_of = models.ForeignKey("self", on_delete=models.PROTECT, null=True, blank=True, related_name="reversals")
+    created_by = models.ForeignKey("accounts.User", on_delete=models.SET_NULL, null=True, related_name="created_journals")
+    created_at = models.DateTimeField(auto_now_add=True)
+    posted_at = models.DateTimeField(null=True, blank=True)
+    version = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        db_table = "journal_entries"
+        unique_together = ("organization", "number")
+        ordering = ["-date", "-id"]
+
+
+class JournalLine(models.Model):
+    entry = models.ForeignKey(JournalEntry, on_delete=models.CASCADE, related_name="lines")
+    account = models.ForeignKey(Account, on_delete=models.PROTECT, related_name="journal_lines")
+    debit = models.DecimalField(max_digits=19, decimal_places=4, default=0)
+    credit = models.DecimalField(max_digits=19, decimal_places=4, default=0)
+    description = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        db_table = "journal_lines"
