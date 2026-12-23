@@ -2,7 +2,8 @@ from inertia import render
 
 from accounts.models import Organization
 from accounts.permissions import has_permission
-from .models import ApprovalRequest, AuditLog
+from accounts.models import AuditLog
+from .models import ApprovalRequest
 
 
 def _org(request):
