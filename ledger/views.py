@@ -33,3 +33,27 @@ def accounts_create(request):
         )
     return render(request, "Accounts", {"accounts": list(Account.objects.filter(organization=org).values("id", "code", "name", "type", "parent_id", "is_active")),
                                        "types": [c[0] for c in AccountType.choices]})
+
+
+from .models import JournalEntry, JournalLine, JournalStatus
+from .services import post_journal
+
+
+def journals_index(request):
+    org = _org(request)
+    if not org or not has_permission(request.user, org, "journal.read"):
+        return render(request, "Error", {"status": 403})
+    entries = list(JournalEntry.objects.filter(organization=org).values("id", "number", "date", "narration", "status"))
+    return render(request, "Journals", {"entries": entries})
+
+
+def journals_create(request):
+    org = _org(request)
+    if not org or not has_permission(request.user, org, "journal.create"):
+        return render(request, "Error", {"status": 403})
+    if request.method == "POST":
+        data = request.POST
+        period = FiscalPeriod.objects.filter(organization=org).first()
+        JournalEntry.objects.create(organization=org, period=period, number=data.get("number", ""), date=data.get("date", "2026-01-01"), narration=data.get("narration", ""))
+    entries = list(JournalEntry.objects.filter(organization=org).values("id", "number", "date", "narration", "status"))
+    return render(request, "Journals", {"entries": entries})
