@@ -23,4 +23,5 @@ urlpatterns = [
     path('', include('accounts.urls')),
     path('app/', include('ledger.urls')),
     path('app/', include('trade.urls')),
+    path('app/', include('banking.urls')),
 ]
