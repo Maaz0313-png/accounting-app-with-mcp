@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     'assets',
     'fbr',
     'oauth2_provider',
+    'common',
 ]
 
 AUTH_USER_MODEL = 'accounts.User'
