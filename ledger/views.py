@@ -36,6 +36,7 @@ def accounts_create(request):
 
 
 from .models import JournalEntry, JournalLine, JournalStatus
+from .reports import balance_sheet, profit_and_loss, trial_balance
 from .services import post_journal
 
 
@@ -57,3 +58,16 @@ def journals_create(request):
         JournalEntry.objects.create(organization=org, period=period, number=data.get("number", ""), date=data.get("date", "2026-01-01"), narration=data.get("narration", ""))
     entries = list(JournalEntry.objects.filter(organization=org).values("id", "number", "date", "narration", "status"))
     return render(request, "Journals", {"entries": entries})
+
+def reports_index(request):
+    org = _org(request)
+    if not org or not has_permission(request.user, org, "report.read"):
+        return render(request, "Error", {"status": 403})
+    tb = trial_balance(org)
+    pl = profit_and_loss(org, None, None)
+    bs = balance_sheet(org)
+    return render(request, "Reports", {
+        "trial_balance": [{"code": r["account"].code, "name": r["account"].name, "debit": str(r["debit"]), "credit": str(r["credit"]), "balance": str(r["balance"])} for r in tb],
+        "pl": {"income": str(pl["income"]), "expense": str(pl["expense"]), "net": str(pl["net"])},
+        "bs": {"assets": str(bs["assets"]), "liabilities": str(bs["liabilities"]), "equity": str(bs["equity"])},
+    })
