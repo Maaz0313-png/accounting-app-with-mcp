@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     'ledger',
     'trade',
     'banking',
+    'inventory',
 ]
 
 AUTH_USER_MODEL = 'accounts.User'
