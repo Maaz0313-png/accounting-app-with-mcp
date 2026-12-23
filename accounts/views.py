@@ -4,6 +4,7 @@ from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.views import PasswordResetView, PasswordResetDoneView, PasswordResetConfirmView, PasswordResetCompleteView
 from django.http import HttpResponseForbidden
 from django.shortcuts import redirect, render
+from inertia import render as inertia_render
 from django.utils import timezone
 from django_ratelimit.decorators import ratelimit
 
@@ -132,7 +133,7 @@ def org_settings(request):
         AuditLog.objects.create(user=request.user, organization=org, action="org.update",
                                 target_model="Organization", target_id=str(org.id), source="web")
         return redirect("org_settings")
-    return render(request, "accounts/org_settings.html", {"org": org})
+    return inertia_render(request, "Settings", {"org": {"id": org.id, "name": org.name, "base_currency": org.base_currency, "timezone": org.timezone, "tax_number": org.tax_number}})
 
 
 def dashboard(request):
