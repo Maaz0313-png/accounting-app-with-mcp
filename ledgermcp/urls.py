@@ -22,4 +22,5 @@ urlpatterns = [
     path('o/', include('oauth2_provider.urls', namespace='oauth2_provider')),
     path('', include('accounts.urls')),
     path('app/', include('ledger.urls')),
+    path('app/', include('trade.urls')),
 ]
