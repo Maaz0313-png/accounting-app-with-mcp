@@ -1,8 +1,8 @@
 from inertia import render
 
-from accounts.models import Organization
+from accounts.models import AuditLog, Organization
 from accounts.permissions import has_permission
-from accounts.models import AuditLog
+from oauth2_provider.models import AccessToken
 from .models import ApprovalRequest
 
 
@@ -25,3 +25,10 @@ def auditlog_index(request):
         return render(request, "Error", {"status": 403})
     logs = list(AuditLog.objects.filter(organization=org).values("id", "action", "source", "created_at")[:100])
     return render(request, "AuditLog", {"logs": logs})
+
+def connected_agents_index(request):
+    org = _org(request)
+    if not org:
+        return render(request, "Error", {"status": 403})
+    grants = list(AccessToken.objects.filter(user=request.user).values("id", "token", "scope", "expires"))
+    return render(request, "ConnectedAgents", {"grants": grants})
