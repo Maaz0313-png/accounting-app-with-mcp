@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     'banking',
     'inventory',
     'assets',
+    'fbr',
 ]
 
 AUTH_USER_MODEL = 'accounts.User'
