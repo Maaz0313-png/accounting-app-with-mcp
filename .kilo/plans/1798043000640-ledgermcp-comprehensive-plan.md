@@ -109,6 +109,36 @@ All business records: organization_id, creator, timestamps, version.
 - 100% posting/permission rules; 85% coverage.
 - OWASP ASVS L2; WCAG 2.2 AA.
 
+## Gaps & security risks (addressed in plan)
+
+### Gaps closed
+- Cash flow statement (direct+indirect) in Phase 1.
+- Pakistan payroll specifics (FBR slabs, EOBI, SS, gratuity) in Phase 4.
+- Payment gateway + dunning + customer/vendor portals in Phase 2/3 (S).
+- Auto-reconciliation rules engine in Phase 3.
+- Document templates, full-text search, webhooks, bulk ops in cross-cutting/Phase 8.
+- 2FA methods (TOTP+backup codes), password policy, session management in Phase 0/8.
+- Backup/PITR drill, monitoring specifics, CI/CD in Phase 8/9.
+- MCP subscriptions, sampling, elicitation, progress/cancellation, pagination, step-up auth, consent expiry in Phase 6 extras.
+
+### Security risks & mitigations
+- Token audience mix-up (RFC 9728/8707): validate `aud`; reject wrong-audience with 401.
+- CIMD SSRF: block private IPs, size/time limits, no redirects to private (SEC-10).
+- Confused deputy: org ID from token, never input; per-org grants.
+- Privilege escalation: no one grants permissions they lack; custom roles capped by own perms.
+- Token passthrough to FBR/email forbidden (SEC-7); separate service tokens.
+- Idempotency keys on all writes (web + MCP) to prevent duplicates on retry.
+- Optimistic locking via version number on edits (SAFE-5).
+- Untrusted text in invoices/notes/attachments never changes permissions (SAFE-6).
+- Rate/page/daily amount limits per user+client (SAFE-7).
+- Append-only audit log; no edit/delete of posted entries; corrections via reversals.
+- DB-level balance check + RLS as second guard.
+- MFA required for Owner/Admin; login rate limits + lockout.
+- Secrets/sensitive fields redacted in logs (SAFE-8).
+- Org kill switch for all agent access (SAFE-9).
+- Consent screen shows client name/address, org, scopes; one org per grant.
+- Revocation immediate; role change applies next request.
+
 ## Open questions (SRS §14)
 - Markets beyond Pakistan? Payroll in v1? Risky actions without approval? FBR via PRAL or integrator?
 - Manufacturing scope (conflicts with inventory assembly).
