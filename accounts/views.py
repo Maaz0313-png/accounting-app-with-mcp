@@ -78,7 +78,65 @@ def logout_view(request):
     return redirect("login")
 
 
+from django.shortcuts import get_object_or_404
+
+from .models import AuditLog, Membership, Organization
+
+
+def _current_org(request):
+    org_id = request.session.get("org_id")
+    if org_id:
+        return Organization.objects.filter(pk=org_id, memberships__user=request.user).first()
+    m = Membership.objects.filter(user=request.user).select_related("organization").first()
+    if m:
+        request.session["org_id"] = m.organization_id
+        return m.organization
+    return None
+
+
+def create_org(request):
+    if not request.user.is_authenticated:
+        return redirect("login")
+    if request.method == "POST":
+        name = request.POST.get("name", "").strip()
+        slug = request.POST.get("slug", "").strip().lower()
+        org = Organization.objects.create(name=name, slug=slug)
+        Membership.objects.create(user=request.user, organization=org, role_name="owner")
+        request.session["org_id"] = org.id
+        AuditLog.objects.create(user=request.user, organization=org, action="org.create",
+                                target_model="Organization", target_id=str(org.id), source="web")
+        return redirect("dashboard")
+    return render(request, "accounts/create_org.html")
+
+
+def switch_org(request, org_id):
+    if not request.user.is_authenticated:
+        return redirect("login")
+    org = get_object_or_404(Organization, pk=org_id, memberships__user=request.user)
+    request.session["org_id"] = org.id
+    return redirect("dashboard")
+
+
+def org_settings(request):
+    if not request.user.is_authenticated:
+        return redirect("login")
+    org = _current_org(request)
+    if org is None:
+        return redirect("create_org")
+    if request.method == "POST":
+        org.name = request.POST.get("name", org.name)
+        org.base_currency = request.POST.get("base_currency", org.base_currency)
+        org.timezone = request.POST.get("timezone", org.timezone)
+        org.tax_number = request.POST.get("tax_number", org.tax_number)
+        org.save()
+        AuditLog.objects.create(user=request.user, organization=org, action="org.update",
+                                target_model="Organization", target_id=str(org.id), source="web")
+        return redirect("org_settings")
+    return render(request, "accounts/org_settings.html", {"org": org})
+
+
 def dashboard(request):
     if not request.user.is_authenticated:
         return redirect("login")
-    return render(request, "accounts/dashboard.html")
+    org = _current_org(request)
+    return render(request, "accounts/dashboard.html", {"org": org})
