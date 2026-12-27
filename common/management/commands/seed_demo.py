@@ -6,16 +6,18 @@ from django.db import transaction
 
 from accounts.models import Membership, Organization, User
 from accounts.permissions import seed_permissions
-from banking.models import BankAccount, StatementLine
+from banking.models import BankAccount, StatementLine, Cheque
 from inventory.models import Product, StockMove, Warehouse
 from ledger.models import Account, AccountType, FiscalPeriod, JournalEntry, JournalLine
-from payroll.models import Employee
+from payroll.models import Employee, PayRun, Payslip, SalaryComponent, TaxSlab
 from trade.models import (
     Bill,
     BillLine,
+    Allocation,
     Invoice,
     InvoiceLine,
     Party,
+    Payment,
     TaxCode,
 )
 
@@ -100,6 +102,19 @@ class Command(BaseCommand):
             name="Karachi Office Supplies",
             defaults={"email": "billing@kos.example", "phone": "+92 300 0000002"},
         )
+        customer_two, _ = Party.objects.get_or_create(
+            organization=organization,
+            type="customer",
+            name="Blue Ocean Retail",
+            defaults={"email": "accounts@blueocean.example", "phone": "+92 300 0000003"},
+        )
+        vendor_two, _ = Party.objects.get_or_create(
+            organization=organization,
+            type="vendor",
+            name="Digital Systems Lahore",
+            defaults={"email": "billing@dsl.example", "phone": "+92 300 0000004"},
+        )
+
         invoice, _ = Invoice.objects.get_or_create(
             organization=organization,
             number="INV-DEMO-001",
@@ -124,6 +139,33 @@ class Command(BaseCommand):
                 "amount": Decimal("100000.0000"),
             },
         )
+        invoice_two, _ = Invoice.objects.get_or_create(
+            organization=organization,
+            number="INV-DEMO-002",
+            defaults={
+                "party": customer_two,
+                "date": date(2026, 10, 12),
+                "due_date": date(2026, 11, 12),
+                "status": "paid",
+                "subtotal": Decimal("75000.0000"),
+                "tax": Decimal("13500.0000"),
+                "total": Decimal("88500.0000"),
+                "total_base_currency": Decimal("88500.0000"),
+            },
+        )
+        InvoiceLine.objects.get_or_create(
+            invoice=invoice_two,
+            description="Software implementation",
+            defaults={"quantity": Decimal("1.0000"), "unit_price": Decimal("75000.0000"), "tax_rate": tax_code.rate, "amount": Decimal("75000.0000")},
+        )
+        payment, _ = Payment.objects.get_or_create(
+            organization=organization,
+            party=customer,
+            reference="RCPT-DEMO-001",
+            defaults={"date": date(2026, 10, 20), "amount": Decimal("118000.0000"), "amount_base_currency": Decimal("118000.0000"), "method": "bank_transfer"},
+        )
+        Allocation.objects.get_or_create(payment=payment, invoice=invoice, defaults={"amount": Decimal("118000.0000")})
+
         bill, _ = Bill.objects.get_or_create(
             organization=organization,
             number="BILL-DEMO-001",
@@ -148,6 +190,13 @@ class Command(BaseCommand):
             },
         )
 
+        bill_two, _ = Bill.objects.get_or_create(
+            organization=organization,
+            number="BILL-DEMO-002",
+            defaults={"party": vendor_two, "vendor_number": "DSL-2026-21", "date": date(2026, 10, 14), "due_date": date(2026, 11, 13), "status": "received", "subtotal": Decimal("42000.0000"), "total": Decimal("42000.0000"), "total_base_currency": Decimal("42000.0000")},
+        )
+        BillLine.objects.get_or_create(bill=bill_two, description="Server hosting", defaults={"quantity": Decimal("1.0000"), "unit_price": Decimal("42000.0000"), "amount": Decimal("42000.0000")})
+
         bank, _ = BankAccount.objects.get_or_create(
             organization=organization,
             name="Demo Business Account",
@@ -166,6 +215,14 @@ class Command(BaseCommand):
             defaults={"amount": Decimal("118000.0000"), "reference": "TRX-DEMO-001"},
         )
 
+        StatementLine.objects.get_or_create(
+            bank_account=bank,
+            date=date(2026, 10, 18),
+            description="Vendor payment - Digital Systems Lahore",
+            defaults={"amount": Decimal("-42000.0000"), "reference": "TRX-DEMO-002"},
+        )
+        Cheque.objects.get_or_create(bank_account=bank, number="CHQ-DEMO-001", defaults={"payee": "Karachi Office Supplies", "amount": Decimal("25000.0000"), "date": date(2026, 10, 25), "status": "issued"})
+
         warehouse, _ = Warehouse.objects.get_or_create(
             organization=organization,
             code="MAIN",
@@ -176,6 +233,11 @@ class Command(BaseCommand):
             sku="DEMO-CHAIR-001",
             defaults={"name": "Ergonomic Office Chair", "unit": "pcs", "cost_method": "avg", "reorder_point": Decimal("5.0000")},
         )
+        product_two, _ = Product.objects.get_or_create(
+            organization=organization,
+            sku="DEMO-LAPTOP-001",
+            defaults={"name": "Business Laptop", "unit": "pcs", "cost_method": "fifo", "reorder_point": Decimal("3.0000")},
+        )
         StockMove.objects.get_or_create(
             organization=organization,
             product=product,
@@ -184,6 +246,15 @@ class Command(BaseCommand):
             date=date(2026, 10, 1),
             defaults={"quantity": Decimal("20.0000"), "unit_cost": Decimal("12000.0000")},
         )
+        StockMove.objects.get_or_create(
+            organization=organization,
+            product=product_two,
+            warehouse=warehouse,
+            type="in",
+            date=date(2026, 10, 3),
+            defaults={"quantity": Decimal("8.0000"), "unit_cost": Decimal("180000.0000")},
+        )
+
         Employee.objects.get_or_create(
             organization=organization,
             employee_id="EMP-DEMO-001",
@@ -196,6 +267,15 @@ class Command(BaseCommand):
                 "hire_date": date(2025, 4, 1),
             },
         )
+
+        Employee.objects.get_or_create(
+            organization=organization,
+            employee_id="EMP-DEMO-002",
+            defaults={"first_name": "Bilal", "last_name": "Ahmed", "email": "bilal.ahmed@example.com", "designation": "Accountant", "basic_salary": Decimal("65000.0000"), "hire_date": date(2025, 8, 15)},
+        )
+        SalaryComponent.objects.get_or_create(organization=organization, name="House Rent Allowance", defaults={"component_type": "earning", "is_percentage": True, "default_value": Decimal("20.0000")})
+        TaxSlab.objects.get_or_create(organization=organization, min_amount=Decimal("0.0000"), effective_from=date(2026, 7, 1), defaults={"max_amount": Decimal("600000.0000"), "rate": Decimal("0.0000"), "fixed_amount": Decimal("0.0000")})
+        PayRun.objects.get_or_create(organization=organization, name="October 2026 Payroll", defaults={"period_start": date(2026, 10, 1), "period_end": date(2026, 10, 31), "pay_date": date(2026, 10, 31), "status": "calculated", "total_gross": Decimal("150000.0000"), "total_deductions": Decimal("15000.0000"), "total_net": Decimal("135000.0000"), "created_by": user})
 
         journal, _ = JournalEntry.objects.get_or_create(
             organization=organization,
