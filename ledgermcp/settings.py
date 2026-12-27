@@ -68,7 +68,12 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'inertia.middleware.InertiaMiddleware',
 ]
+
+INERTIA_LAYOUT = 'layout'
+INERTIA_SSR_ENABLED = False
+INERTIA_TEMPLATE_DIRS = [str(BASE_DIR / 'templates')]
 
 ROOT_URLCONF = 'ledgermcp.urls'
 
