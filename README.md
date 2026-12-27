@@ -7,7 +7,7 @@ Built for AI agents and human users — same service layer, same permissions, bo
 
 | Layer | Choice |
 |-------|--------|
-| Language | Python 3.13 |
+| Language | Python 3.14 |
 | Backend | Django 5.2 LTS |
 | Bridge | inertia-django 2.x (Inertia v3) |
 | Frontend | React 19, TypeScript, Vite, Tailwind CSS |
@@ -23,15 +23,18 @@ Built for AI agents and human users — same service layer, same permissions, bo
 
 ```bash
 cd /workspaces/accounting-app-with-mcp
-python3.13 -m venv .venv
+python3.14 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 python manage.py migrate
+python manage.py seed_demo
 SITE_URL=http://localhost:8000 MCP_RESOURCE_URI=http://localhost:8000/mcp \
   .venv/bin/uvicorn ledgermcp.asgi:application --host 0.0.0.0 --port 8000
 ```
 
 In GitHub Codespaces, make port 8000 public before connecting a remote MCP client. The app derives `SITE_URL` and `MCP_RESOURCE_URI` from `CODESPACE_NAME` and `GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN`; set `SITE_URL` explicitly if using a custom domain. Run Uvicorn as above because the MCP transport is served by the ASGI application.
+
+The repeatable demo seed creates `demo@example.com` with password `DemoPass123!` and the `Demo Company` organization. Run it again to add missing demo records; existing records are preserved.
 
 ### 2. Frontend (separate terminal)
 
@@ -130,6 +133,13 @@ All API endpoints are under `/api/` and require session authentication + an orga
 3. Use the public Codespaces URL ending in `/mcp` and choose OAuth authentication. The server supports authorization code with PKCE and dynamic client registration.
 4. Approve the requested accounting scopes in the browser consent screen. The authorization is bound to the organization selected in the LedgerMCP session.
 
+For this workspace, the verified public endpoint shape is:
+
+```
+https://<codespace-name>-8000.<forwarding-domain>/mcp
+```
+
+Both `/mcp` and `/mcp/` are accepted. An unauthenticated MCP request returns `401` with a Bearer challenge pointing to RFC 9728 protected-resource metadata.
 The tunnel URL changes when the Codespace is recreated. Recheck the `SITE_URL` and `MCP_RESOURCE_URI` environment if OAuth metadata points at an old URL.
 
 ### Endpoint
@@ -137,13 +147,16 @@ The tunnel URL changes when the Codespace is recreated. Recheck the `SITE_URL` a
 POST /mcp    (MCP Streamable HTTP)
 ```
 
-### Protected Resource Metadata (RFC 9728)
+### OAuth and Protected Resource Metadata
 ```
 GET /.well-known/oauth-protected-resource
 GET /.well-known/oauth-protected-resource/mcp
 GET /.well-known/oauth-authorization-server
+GET /.well-known/openid-configuration
 POST /o/register/
 ```
+
+OAuth supports authorization code and refresh-token grants, PKCE `S256`, dynamic client registration, and public clients. Access tokens are bound to one organization scope in the form `org:<organization-id>`; tool calls reject missing membership or resource-audience mismatches.
 
 ### MCP Tools
 
@@ -195,6 +208,8 @@ npm run build
 - Tokens for one org cannot read another org's data
 - Wrong audience token → 401
 - Revoking a grant blocks the next call
+- Organization scope is numeric (`org:<id>`) and must match an existing membership
+- Access tokens are accepted only for the configured MCP resource URI
 - Same idempotency key → one record
 - Risky agent actions require human approval first
 - Trial balance balances; balance sheet equation holds
