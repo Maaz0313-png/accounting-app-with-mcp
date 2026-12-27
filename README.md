@@ -19,7 +19,17 @@ Built for AI agents and human users — same service layer, same permissions, bo
 
 ## Quick Start
 
-### 1. Backend
+### 1. Start the ASGI server
+
+You only need the ASGI server for MCP. It runs Django, OAuth, protected-resource metadata, and the MCP Streamable HTTP transport together:
+
+```bash
+.venv/bin/uvicorn ledgermcp.asgi:application --host 0.0.0.0 --port 8000
+```
+
+Do not run the Django development server (`manage.py runserver`) for MCP. The MCP server is implemented on the ASGI application and is not served by WSGI.
+
+### 2. Local setup and seed
 
 ```bash
 cd /workspaces/accounting-app-with-mcp
@@ -32,11 +42,13 @@ SITE_URL=http://localhost:8000 MCP_RESOURCE_URI=http://localhost:8000/mcp \
   .venv/bin/uvicorn ledgermcp.asgi:application --host 0.0.0.0 --port 8000
 ```
 
-In GitHub Codespaces, make port 8000 public before connecting a remote MCP client. The app derives `SITE_URL` and `MCP_RESOURCE_URI` from `CODESPACE_NAME` and `GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN`; set `SITE_URL` explicitly if using a custom domain. Run Uvicorn as above because the MCP transport is served by the ASGI application.
+In GitHub Codespaces, make port 8000 public before connecting a remote MCP client. The app derives `SITE_URL` and `MCP_RESOURCE_URI` from `CODESPACE_NAME` and `GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN`; set `SITE_URL` explicitly if using a custom domain. Run Uvicorn as above because the MCP transport is served by the ASGI application. The MCP client does not need a separate server for the frontend or API.
 
 The repeatable demo seed creates `demo@example.com` with password `DemoPass123!` and the `Demo Company` organization. Run it again to add missing demo records; existing records are preserved.
 
-### 2. Frontend (separate terminal)
+### 3. Frontend development server (optional)
+
+The separate Vite server is not required for MCP or OAuth. Start it only when developing React files with hot reload:
 
 ```bash
 cd /workspaces/accounting-app-with-mcp/frontend
@@ -44,9 +56,9 @@ npm install
 npm run dev   # http://localhost:5173
 ```
 
-The app serves the built Inertia frontend from Django's static files. Build it with `npm run build` in `frontend/`. To use Vite's hot-reload server during development, start it with `npm run dev`, then run Django with `VITE_DEV_SERVER=1`.
+The app serves the built Inertia frontend from Django's static files. Build it with `npm run build` in `frontend/`. To use Vite's hot-reload server during development, start it with `npm run dev`, then run the ASGI server with `VITE_DEV_SERVER=1`.
 
-### 3. Open the app
+### 4. Open the app
 
 - Web UI: http://localhost:8000 (redirects to `/login/` if unauthenticated)
 - Login: `/login/`
