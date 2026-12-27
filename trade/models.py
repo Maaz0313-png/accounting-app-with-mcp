@@ -36,9 +36,12 @@ class Invoice(models.Model):
     date = models.DateField()
     due_date = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=16, choices=InvoiceStatus.choices, default=InvoiceStatus.DRAFT)
+    currency = models.CharField(max_length=3, default="PKR")  # CUR-1
+    exchange_rate = models.DecimalField(max_digits=19, decimal_places=6, default=1)
     subtotal = models.DecimalField(max_digits=19, decimal_places=4, default=0)
     tax = models.DecimalField(max_digits=19, decimal_places=4, default=0)
     total = models.DecimalField(max_digits=19, decimal_places=4, default=0)
+    total_base_currency = models.DecimalField(max_digits=19, decimal_places=4, default=0)  # realized in base
     created_at = models.DateTimeField(auto_now_add=True)
     version = models.PositiveIntegerField(default=1)
 
@@ -64,6 +67,9 @@ class Payment(models.Model):
     party = models.ForeignKey(Party, on_delete=models.PROTECT, related_name="payments")
     date = models.DateField()
     amount = models.DecimalField(max_digits=19, decimal_places=4)
+    currency = models.CharField(max_length=3, default="PKR")  # CUR-1
+    exchange_rate = models.DecimalField(max_digits=19, decimal_places=6, default=1)
+    amount_base_currency = models.DecimalField(max_digits=19, decimal_places=4, default=0)
     method = models.CharField(max_length=32, blank=True)
     reference = models.CharField(max_length=64, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -111,9 +117,12 @@ class Bill(models.Model):
     date = models.DateField()
     due_date = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=16, choices=BillStatus.choices, default=BillStatus.DRAFT)
+    currency = models.CharField(max_length=3, default="PKR")  # CUR-1
+    exchange_rate = models.DecimalField(max_digits=19, decimal_places=6, default=1)
     subtotal = models.DecimalField(max_digits=19, decimal_places=4, default=0)
     tax = models.DecimalField(max_digits=19, decimal_places=4, default=0)
     total = models.DecimalField(max_digits=19, decimal_places=4, default=0)
+    total_base_currency = models.DecimalField(max_digits=19, decimal_places=4, default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     version = models.PositiveIntegerField(default=1)
 

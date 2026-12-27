@@ -25,7 +25,7 @@ SECRET_KEY = 'django-insecure-1!vc4e+yq41keyoqh#l7+5(kee)$qpehi@0jl8(##$%=s0!8q@
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ['*', 'testserver', 'localhost', '127.0.0.1']
 
 
 # Application definition
@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     'fbr',
     'oauth2_provider',
     'common',
+    'payroll',
 ]
 
 AUTH_USER_MODEL = 'accounts.User'

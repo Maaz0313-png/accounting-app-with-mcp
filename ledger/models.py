@@ -27,6 +27,21 @@ class Account(models.Model):
         ordering = ["code"]
 
 
+class ExchangeRate(models.Model):
+    """Stored exchange rates for multi-currency documents (CUR-1)."""
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name="exchange_rates")
+    from_currency = models.CharField(max_length=3, default="PKR")
+    to_currency = models.CharField(max_length=3, default="PKR")
+    rate = models.DecimalField(max_digits=19, decimal_places=6)  # 1 from_currency = rate to_currency
+    date = models.DateField()
+    source = models.CharField(max_length=64, default="manual")  # manual, openexchangerates, etc.
+
+    class Meta:
+        db_table = "exchange_rates"
+        unique_together = ("organization", "from_currency", "to_currency", "date")
+        ordering = ["-date"]
+
+
 class FiscalPeriod(models.Model):
     organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name="fiscal_periods")
     name = models.CharField(max_length=64)

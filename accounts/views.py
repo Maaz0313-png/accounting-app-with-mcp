@@ -8,6 +8,8 @@ from django.contrib.auth.views import (
     PasswordResetView,
 )
 from django.shortcuts import redirect
+from django.http import JsonResponse
+from django.views import View
 from django_ratelimit.decorators import ratelimit
 from inertia import render
 
@@ -200,3 +202,23 @@ def mfa_post(request):
             return redirect("dashboard")
         messages.error(request, "Invalid MFA code")
     return redirect("mfa_verify")
+
+
+class OrgAPI(View):
+    def get(self, request):
+        if not request.user.is_authenticated:
+            return JsonResponse({"error": "Not authenticated"}, status=401)
+        org = _current_org(request)
+        if not org:
+            return JsonResponse({"error": "No organization selected"}, status=400)
+        memberships = Membership.objects.filter(organization=org).select_related("user", "role").values(
+            "id", "user__email", "role_name"
+        )
+        return JsonResponse({
+            "id": org.id,
+            "name": org.name,
+            "base_currency": org.base_currency,
+            "timezone": org.timezone,
+            "tax_number": org.tax_number,
+            "members": list(memberships),
+        })

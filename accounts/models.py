@@ -24,6 +24,7 @@ class Organization(models.Model):
     timezone = models.CharField(max_length=64, default="Asia/Karachi")
     tax_number = models.CharField(max_length=64, blank=True)
     logo = models.FileField(upload_to="org_logos/", null=True, blank=True)
+    fbr_sandbox = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     version = models.PositiveIntegerField(default=1)
