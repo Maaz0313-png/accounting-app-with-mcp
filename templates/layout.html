@@ -1,14 +1,14 @@
 <!DOCTYPE html>
+{% load vite_assets %}
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>LedgerMCP</title>
     {% block inertia_head %}{% endblock %}
+    {% vite_asset_tags %}
   </head>
   <body>
     {% block inertia %}{% endblock %}
-    <script type="module" src="http://localhost:5173/@vite/client"></script>
-    <script type="module" src="http://localhost:5173/src/main.tsx"></script>
   </body>
 </html>

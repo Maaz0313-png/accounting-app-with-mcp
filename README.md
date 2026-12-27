@@ -38,7 +38,7 @@ npm install
 npm run dev   # http://localhost:5173
 ```
 
-The Django server proxies Inertia assets from the Vite dev server (`layout.html` loads `@vite/client` and `src/main.tsx` from `http://localhost:5173`).
+The app serves the built Inertia frontend from Django's static files. Build it with `npm run build` in `frontend/`. To use Vite's hot-reload server during development, start it with `npm run dev`, then run Django with `VITE_DEV_SERVER=1`.
 
 ### 3. Open the app
 
