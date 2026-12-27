@@ -8,14 +8,21 @@ from django.contrib.auth.views import (
     PasswordResetView,
 )
 from django.shortcuts import redirect
-from django.utils import timezone
 from django_ratelimit.decorators import ratelimit
 from inertia import render
 
 from .models import Membership, Organization
 
 
+def _require_auth(request):
+    if not request.user.is_authenticated:
+        return redirect("login")
+    return None
+
+
 def _current_org(request):
+    if not request.user.is_authenticated:
+        return None
     org_id = request.session.get("org_id")
     if org_id:
         return Organization.objects.filter(pk=org_id, memberships__user=request.user).first()
@@ -27,17 +34,24 @@ def _current_org(request):
 
 
 def dashboard(request):
-    if not request.user.is_authenticated:
-        return redirect("login")
+    redir = _require_auth(request)
+    if redir:
+        return redir
     org = _current_org(request)
     return render(request, "Dashboard", {"org": org.name if org else None, "user": request.user.email})
 
 
 def create_org(request):
+    redir = _require_auth(request)
+    if redir:
+        return redir
     return render(request, "CreateOrg", {})
 
 
 def org_settings(request):
+    redir = _require_auth(request)
+    if redir:
+        return redir
     org = _current_org(request)
     if org is None:
         return redirect("create_org")
@@ -46,56 +60,89 @@ def org_settings(request):
 
 
 def accounts_page(request):
+    redir = _require_auth(request)
+    if redir:
+        return redir
     org = _current_org(request)
     return render(request, "Accounts", {"org": org.name if org else None})
 
 
 def journals_page(request):
+    redir = _require_auth(request)
+    if redir:
+        return redir
     org = _current_org(request)
     return render(request, "Journals", {"org": org.name if org else None})
 
 
 def sales_page(request):
+    redir = _require_auth(request)
+    if redir:
+        return redir
     org = _current_org(request)
     return render(request, "Sales", {"org": org.name if org else None})
 
 
 def purchases_page(request):
+    redir = _require_auth(request)
+    if redir:
+        return redir
     org = _current_org(request)
     return render(request, "Purchases", {"org": org.name if org else None})
 
 
 def banking_page(request):
+    redir = _require_auth(request)
+    if redir:
+        return redir
     org = _current_org(request)
     return render(request, "Banking", {"org": org.name if org else None})
 
 
 def inventory_page(request):
+    redir = _require_auth(request)
+    if redir:
+        return redir
     org = _current_org(request)
     return render(request, "Inventory", {"org": org.name if org else None})
 
 
 def reports_page(request):
+    redir = _require_auth(request)
+    if redir:
+        return redir
     org = _current_org(request)
     return render(request, "Reports", {"org": org.name if org else None})
 
 
 def settings_page(request):
+    redir = _require_auth(request)
+    if redir:
+        return redir
     org = _current_org(request)
     return render(request, "Settings", {"org": org.name if org else None})
 
 
 def approvals_page(request):
+    redir = _require_auth(request)
+    if redir:
+        return redir
     org = _current_org(request)
     return render(request, "Approvals", {"org": org.name if org else None})
 
 
 def connected_agents_page(request):
+    redir = _require_auth(request)
+    if redir:
+        return redir
     org = _current_org(request)
     return render(request, "ConnectedAgents", {"org": org.name if org else None})
 
 
 def audit_log_page(request):
+    redir = _require_auth(request)
+    if redir:
+        return redir
     org = _current_org(request)
     return render(request, "AuditLog", {"org": org.name if org else None})
 

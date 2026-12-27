@@ -71,16 +71,16 @@ MIDDLEWARE = [
     'inertia.middleware.InertiaMiddleware',
 ]
 
-INERTIA_LAYOUT = 'layout'
+INERTIA_LAYOUT = 'layout.html'
 INERTIA_SSR_ENABLED = False
-INERTIA_TEMPLATE_DIRS = [str(BASE_DIR / 'templates')]
+INERTIA_TEMPLATE = 'inertia.html'
 
 ROOT_URLCONF = 'ledgermcp.urls'
 
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+        'DIRS': [str(BASE_DIR / 'templates')],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
