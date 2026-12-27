@@ -14,7 +14,7 @@ Built for AI agents and human users — same service layer, same permissions, bo
 | Database | PostgreSQL (sqlite3 for local dev) |
 | Jobs / cache | Celery + Redis |
 | OAuth | django-oauth-toolkit 3.4 (CIMD, PKCE, RFC 8707) |
-| MCP | mcp 2.4.x SDK (2026-07-28, Streamable HTTP) |
+| MCP | MCP Python SDK 2.4.x (Streamable HTTP) |
 | Files | S3-compatible storage |
 
 ## Quick Start
@@ -22,18 +22,21 @@ Built for AI agents and human users — same service layer, same permissions, bo
 ### 1. Backend
 
 ```bash
-cd /workspace/app
+cd /workspaces/accounting-app-with-mcp
 python3.13 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 python manage.py migrate
-python manage.py runserver  # http://localhost:8000
+SITE_URL=http://localhost:8000 MCP_RESOURCE_URI=http://localhost:8000/mcp \
+  .venv/bin/uvicorn ledgermcp.asgi:application --host 0.0.0.0 --port 8000
 ```
+
+In GitHub Codespaces, make port 8000 public before connecting a remote MCP client. The app derives `SITE_URL` and `MCP_RESOURCE_URI` from `CODESPACE_NAME` and `GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN`; set `SITE_URL` explicitly if using a custom domain. Run Uvicorn as above because the MCP transport is served by the ASGI application.
 
 ### 2. Frontend (separate terminal)
 
 ```bash
-cd /workspace/app/frontend
+cd /workspaces/accounting-app-with-mcp/frontend
 npm install
 npm run dev   # http://localhost:5173
 ```
@@ -120,58 +123,45 @@ All API endpoints are under `/api/` and require session authentication + an orga
 
 ## MCP Server (AI Agent Access)
 
+### ChatGPT Connection
+
+1. Make Codespaces port 8000 public and run the ASGI server from the Backend instructions.
+2. In ChatGPT, enable Developer mode under Settings → Apps, then add a custom remote MCP connector.
+3. Use the public Codespaces URL ending in `/mcp` and choose OAuth authentication. The server supports authorization code with PKCE and dynamic client registration.
+4. Approve the requested accounting scopes in the browser consent screen. The authorization is bound to the organization selected in the LedgerMCP session.
+
+The tunnel URL changes when the Codespace is recreated. Recheck the `SITE_URL` and `MCP_RESOURCE_URI` environment if OAuth metadata points at an old URL.
+
 ### Endpoint
 ```
-POST /mcp/   (Streamable HTTP, revision 2026-07-28)
+POST /mcp    (MCP Streamable HTTP)
 ```
 
 ### Protected Resource Metadata (RFC 9728)
 ```
 GET /.well-known/oauth-protected-resource
+GET /.well-known/oauth-protected-resource/mcp
+GET /.well-known/oauth-authorization-server
+POST /o/register/
 ```
-
-### OAuth Flow
-1. Register an OAuth client via django-oauth-toolkit (`/o/applications/`)
-2. Client uses authorization code + PKCE (S256) with `resource` parameter bound to `https://localhost:8000/mcp`
-3. User consents on the consent screen (client name, organization, scopes — one org per grant)
-4. Client receives access token (15 min lifetime) + rotating refresh token
-5. Client calls `https://localhost:8000/mcp/` with `Authorization: Bearer <token>`
 
 ### MCP Tools
 
 | Tool | Scope | Description |
 |------|-------|-------------|
-| `whoami` | read | Authenticated user + organization context |
-| `list_permissions` | read | Effective permissions for current token |
+| `whoami` | `acct:read` | Authenticated user + organization context |
+| `list_permissions` | `acct:read` | Effective permissions for current token |
 | `get_trial_balance` | `acct:read` | Trial balance lines |
 | `create_journal_draft` | `acct:draft` | Create a draft journal entry |
 | `post_document` | `acct:post` | Post a journal (balance check enforced) |
 | `search_accounts` | `acct:read` | Search accounts by name or code |
-
-### Example: tools/list
-
-```bash
-curl -X POST https://localhost:8000/mcp/ \
-  -H "Authorization: Bearer <token>" \
-  -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
-```
-
-### Example: create_journal_draft
-
-```bash
-curl -X POST https://localhost:8000/mcp/ \
-  -H "Authorization: Bearer <token>" \
-  -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"create_journal_draft","arguments":{"period_id":1,"number":"J-001","date":"2026-01-15","lines":[{"account_id":1,"debit":1000,"credit":0},{"account_id":2,"debit":0,"credit":1000}]}}}'
-```
 
 ### Safety Controls (MCP)
 - Risky actions (post, reverse, send, close, admin) create a pending `ApprovalRequest` — a human must approve in the web app before execution
 - Idempotency keys on all writes prevent duplicates on retry
 - Optimistic locking via record version prevents silent overwrites
 - Org ID comes from the token, never from tool input
-- New grants default to `acct:read` + `acct:draft` only
+- New grants default to `acct:read`; additional scopes require user consent
 - Agents cannot change passwords, MFA, roles, or transfer ownership
 
 ## Security

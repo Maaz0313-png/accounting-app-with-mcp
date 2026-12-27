@@ -51,7 +51,14 @@ INSTALLED_APPS = [
     'mcpapp',
 ]
 
-SITE_URL = os.environ.get("SITE_URL", "https://localhost:8000").rstrip("/")
+_codespace_name = os.environ.get("CODESPACE_NAME")
+_codespaces_domain = os.environ.get("GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN", "app.github.dev")
+_default_site_url = (
+    f"https://{_codespace_name}-8000.{_codespaces_domain}"
+    if _codespace_name
+    else "https://localhost:8000"
+)
+SITE_URL = os.environ.get("SITE_URL", _default_site_url).rstrip("/")
 MCP_RESOURCE_URI = os.environ.get("MCP_RESOURCE_URI", f"{SITE_URL}/mcp")
 OAUTH2_PROVIDER = {
     "DEFAULT_SCOPES": ["acct:read"],
@@ -61,6 +68,16 @@ OAUTH2_PROVIDER = {
         "acct:post": "Post accounting documents",
         "acct:admin": "Administer organization accounting access",
     },
+    "OIDC_ISS_ENDPOINT": SITE_URL,
+    "OAUTH2_VALIDATOR_CLASS": "mcpapp.oauth.OrganizationOAuth2Validator",
+    "OAUTH2_RESPONSE_TYPES_SUPPORTED": ["code"],
+    "OAUTH2_TOKEN_ENDPOINT_AUTH_METHODS_SUPPORTED": ["client_secret_post", "client_secret_basic", "none"],
+    "OAUTH2_GRANT_TYPES_SUPPORTED": ["authorization_code", "refresh_token"],
+    "PKCE_REQUIRED": True,
+    "COMPLIANT_BCP_RFC9700_PKCE_METHOD": True,
+    "DCR_ENABLED": True,
+    "DCR_REGISTRATION_PERMISSION_CLASSES": ("oauth2_provider.dcr.AllowAllDCRPermission",),
+    "DCR_REGISTRATION_TOKEN_EXPIRE_SECONDS": 86400,
 }
 
 AUTH_USER_MODEL = 'accounts.User'

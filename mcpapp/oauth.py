@@ -1,7 +1,18 @@
 from django.http import HttpResponseForbidden
+from oauth2_provider.oauth2_validators import OAuth2Validator
 from oauth2_provider.views.base import AuthorizationView
 
 from accounts.models import Membership
+
+
+class OrganizationOAuth2Validator(OAuth2Validator):
+    def validate_scopes(self, client_id, scopes, client, request, *args, **kwargs):
+        scopes = scopes.split() if isinstance(scopes, str) else list(scopes)
+        organization_scopes = {scope for scope in scopes if scope.startswith("org:")}
+        if any(not scope[4:].isdigit() for scope in organization_scopes):
+            return False
+        regular_scopes = [scope for scope in scopes if scope not in organization_scopes]
+        return super().validate_scopes(client_id, regular_scopes, client, request, *args, **kwargs)
 
 
 class OrganizationAuthorizationView(AuthorizationView):
