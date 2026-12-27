@@ -24,7 +24,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = 'django-insecure-1!vc4e+yq41keyoqh#l7+5(kee)$qpehi@0jl8(##$%=s0!8q@'
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.environ.get("DEBUG", "true").lower() in {"1", "true", "yes"}
 
 ALLOWED_HOSTS = ['*', 'testserver', 'localhost', '127.0.0.1']
 
@@ -48,7 +48,20 @@ INSTALLED_APPS = [
     'oauth2_provider',
     'common',
     'payroll',
+    'mcpapp',
 ]
+
+SITE_URL = os.environ.get("SITE_URL", "https://localhost:8000").rstrip("/")
+MCP_RESOURCE_URI = os.environ.get("MCP_RESOURCE_URI", f"{SITE_URL}/mcp")
+OAUTH2_PROVIDER = {
+    "DEFAULT_SCOPES": ["acct:read"],
+    "SCOPES": {
+        "acct:read": "Read organization accounting data",
+        "acct:draft": "Create draft accounting documents",
+        "acct:post": "Post accounting documents",
+        "acct:admin": "Administer organization accounting access",
+    },
+}
 
 AUTH_USER_MODEL = 'accounts.User'
 AUTH_PASSWORD_VALIDATORS = [
@@ -57,8 +70,8 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
-SESSION_COOKIE_SECURE = True
-CSRF_COOKIE_SECURE = True
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 

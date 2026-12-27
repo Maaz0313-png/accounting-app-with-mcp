@@ -7,6 +7,7 @@ from django.contrib.auth.views import (
     PasswordResetDoneView,
     PasswordResetView,
 )
+from django.middleware.csrf import get_token
 from django.shortcuts import redirect
 from django.http import JsonResponse
 from django.views import View
@@ -156,13 +157,13 @@ def signup(request):
 def login_view(request):
     if request.method == "POST":
         return login_post(request)
-    return render(request, "Login", {})
+    return render(request, "Login", {"csrfToken": get_token(request)})
 
 
 def mfa_verify(request):
     if request.method == "POST":
         return mfa_post(request)
-    return render(request, "MfaVerify", {})
+    return render(request, "MfaVerify", {"csrfToken": get_token(request)})
 
 
 def logout_view(request):
