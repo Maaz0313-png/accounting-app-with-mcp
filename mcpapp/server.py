@@ -5,12 +5,14 @@ from django.views.decorators.http import require_http_methods
 from django.contrib.auth import get_user_model
 import json
 
-from accounts.models import Membership, Organization, Permission
+from accounts.models import AuditLog, Membership, Organization, Permission
 from ledger.models import Account, JournalEntry, JournalLine
 from ledger.services import post_journal
-from ledger.reports import trial_balance as _tb
+from ledger.reports import trial_balance as _tb, profit_and_loss as _pnl, balance_sheet as _bs
 from trade.models import Party, Invoice, Bill, Payment
 from banking.models import BankAccount, StatementLine
+from trade.models import Invoice, Bill
+from inventory.models import Product, StockMove
 
 
 User = get_user_model()
@@ -159,6 +161,122 @@ def post_document(request):
     except ValueError as e:
         return _error("validation_error", str(e), 400)
     return JsonResponse({"id": posted.id, "status": posted.status})
+
+
+@csrf_exempt
+@require_http_methods(["GET"])
+def list_invoices(request):
+    org = _org_from_request(request)
+    user = request.user if request.user.is_authenticated else None
+    if not _check_permission(user, org, "sales.read"):
+        return _error("insufficient_scope", "sales.read required", 403)
+    status = request.GET.get("status")
+    invoices = Invoice.objects.filter(organization=org).select_related("party").order_by("-date")
+    if status:
+        invoices = invoices.filter(status=status)
+    data = [{
+        "id": invoice.id,
+        "number": invoice.number,
+        "party": invoice.party.name,
+        "date": str(invoice.date),
+        "due_date": str(invoice.due_date) if invoice.due_date else None,
+        "status": invoice.status,
+        "subtotal": str(invoice.subtotal),
+        "tax": str(invoice.tax),
+        "total": str(invoice.total),
+    } for invoice in invoices[:50]]
+    return JsonResponse({"invoices": data})
+
+
+@csrf_exempt
+@require_http_methods(["GET"])
+def list_bills(request):
+    org = _org_from_request(request)
+    user = request.user if request.user.is_authenticated else None
+    if not _check_permission(user, org, "purchase.read"):
+        return _error("insufficient_scope", "purchase.read required", 403)
+    status = request.GET.get("status")
+    bills = Bill.objects.filter(organization=org).select_related("party").order_by("-date")
+    if status:
+        bills = bills.filter(status=status)
+    data = [{
+        "id": bill.id,
+        "number": bill.number,
+        "vendor": bill.party.name,
+        "vendor_number": bill.vendor_number,
+        "date": str(bill.date),
+        "due_date": str(bill.due_date) if bill.due_date else None,
+        "status": bill.status,
+        "subtotal": str(bill.subtotal),
+        "tax": str(bill.tax),
+        "total": str(bill.total),
+    } for bill in bills[:50]]
+    return JsonResponse({"bills": data})
+
+
+@csrf_exempt
+@require_http_methods(["GET"])
+def list_journals(request):
+    org = _org_from_request(request)
+    user = request.user if request.user.is_authenticated else None
+    if not _check_permission(user, org, "journal.read"):
+        return _error("insufficient_scope", "journal.read required", 403)
+    journals = JournalEntry.objects.filter(organization=org).order_by("-date")[:50]
+    data = [{"id": entry.id, "number": entry.number, "date": str(entry.date), "narration": entry.narration, "status": entry.status} for entry in journals]
+    return JsonResponse({"journals": data})
+
+
+@csrf_exempt
+@require_http_methods(["GET"])
+def list_inventory(request):
+    org = _org_from_request(request)
+    user = request.user if request.user.is_authenticated else None
+    if not _check_permission(user, org, "inventory.read"):
+        return _error("insufficient_scope", "inventory.read required", 403)
+    products = Product.objects.filter(organization=org).order_by("sku")[:100]
+    moves = StockMove.objects.filter(organization=org).select_related("product", "warehouse").order_by("-date")[:50]
+    return JsonResponse({
+        "products": [{"id": product.id, "sku": product.sku, "name": product.name, "unit": product.unit, "reorder_point": str(product.reorder_point)} for product in products],
+        "stock_moves": [{"id": move.id, "product": move.product.name, "warehouse": move.warehouse.name, "type": move.type, "quantity": str(move.quantity), "date": str(move.date)} for move in moves],
+    })
+
+
+@csrf_exempt
+@require_http_methods(["GET"])
+def get_profit_loss(request):
+    org = _org_from_request(request)
+    user = request.user if request.user.is_authenticated else None
+    if not _check_permission(user, org, "report.read"):
+        return _error("insufficient_scope", "report.read required", 403)
+    from_date = request.GET.get("from_date")
+    to_date = request.GET.get("to_date")
+    if not from_date or not to_date:
+        return _error("missing_fields", "from_date and to_date required", 400)
+    data = _pnl(org, from_date, to_date)
+    return JsonResponse({"income": str(data["income"]), "expense": str(data["expense"]), "net": str(data["net"])})
+
+
+@csrf_exempt
+@require_http_methods(["GET"])
+def get_balance_sheet(request):
+    org = _org_from_request(request)
+    user = request.user if request.user.is_authenticated else None
+    if not _check_permission(user, org, "report.read"):
+        return _error("insufficient_scope", "report.read required", 403)
+    data = _bs(org, request.GET.get("to_date") or None)
+    return JsonResponse({"assets": str(data["assets"]), "liabilities": str(data["liabilities"]), "equity": str(data["equity"]), "check": data["check"]})
+
+
+@csrf_exempt
+@require_http_methods(["GET"])
+def list_audit_logs(request):
+    org = _org_from_request(request)
+    user = request.user if request.user.is_authenticated else None
+    if not _check_permission(user, org, "audit.read"):
+        return _error("insufficient_scope", "audit.read required", 403)
+    logs = AuditLog.objects.filter(organization=org).select_related("user").order_by("-created_at")[:100]
+    data = [{"id": log.id, "action": log.action, "target_model": log.target_model, "target_id": log.target_id, "source": log.source, "user": log.user.email if log.user else None, "created_at": log.created_at.isoformat()} for log in logs]
+    return JsonResponse({"audit_logs": data})
 
 
 @csrf_exempt

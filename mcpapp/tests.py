@@ -14,6 +14,7 @@ from starlette.testclient import TestClient
 
 from accounts.models import Membership, Organization, User
 from ledger.models import Account, AccountType
+from trade.models import Party, Invoice, Bill
 from ledgermcp.asgi import application as asgi_application
 from .oauth import OrganizationAuthorizationView
 
@@ -43,6 +44,26 @@ class MCPProtocolTests(TransactionTestCase):
 			code="1000",
 			name="Cash at Bank",
 			type=AccountType.ASSET,
+		)
+		customer = Party.objects.create(organization=self.organization, type="customer", name="Test Customer")
+		vendor = Party.objects.create(organization=self.organization, type="vendor", name="Test Vendor")
+		Invoice.objects.create(
+			organization=self.organization,
+			party=customer,
+			number="INV-MCP-001",
+			date="2026-10-01",
+			total=1000,
+			total_base_currency=1000,
+			status="sent",
+		)
+		Bill.objects.create(
+			organization=self.organization,
+			party=vendor,
+			number="BILL-MCP-001",
+			date="2026-10-02",
+			total=500,
+			total_base_currency=500,
+			status="received",
 		)
 		self.client_application = Application.objects.create(
 			user=self.user,
@@ -94,6 +115,13 @@ class MCPProtocolTests(TransactionTestCase):
 		tools = {tool["name"] for tool in response.json()["result"]["tools"]}
 		self.assertIn("whoami", tools)
 		self.assertIn("search_accounts", tools)
+		self.assertIn("list_invoices", tools)
+		self.assertIn("list_bills", tools)
+		self.assertIn("list_journals", tools)
+		self.assertIn("list_inventory", tools)
+		self.assertIn("get_profit_loss", tools)
+		self.assertIn("get_balance_sheet", tools)
+		self.assertIn("list_audit_logs", tools)
 		self.assertIn("create_journal_draft", tools)
 
 		response = self._post_mcp({
@@ -118,6 +146,26 @@ class MCPProtocolTests(TransactionTestCase):
 		result = response.json()["result"]
 		self.assertFalse(result.get("isError", False))
 		self.assertEqual(result["structuredContent"]["accounts"][0]["code"], "1000")
+
+		response = self._post_mcp({
+			"jsonrpc": "2.0",
+			"id": 5,
+			"method": "tools/call",
+			"params": {"name": "list_invoices", "arguments": {}},
+		}, protocol_version=protocol_version)
+		self.assertEqual(response.status_code, 200, response.text)
+		self.assertFalse(response.json()["result"].get("isError", False))
+		self.assertEqual(response.json()["result"]["structuredContent"]["invoices"][0]["number"], "INV-MCP-001")
+
+		response = self._post_mcp({
+			"jsonrpc": "2.0",
+			"id": 6,
+			"method": "tools/call",
+			"params": {"name": "list_bills", "arguments": {}},
+		}, protocol_version=protocol_version)
+		self.assertEqual(response.status_code, 200, response.text)
+		self.assertFalse(response.json()["result"].get("isError", False))
+		self.assertEqual(response.json()["result"]["structuredContent"]["bills"][0]["number"], "BILL-MCP-001")
 
 	def test_invalid_resource_audience_is_rejected(self):
 		token = AccessToken.objects.get(token="mcp-test-token")

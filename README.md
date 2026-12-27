@@ -180,6 +180,13 @@ OAuth supports authorization code and refresh-token grants, PKCE `S256`, dynamic
 | `create_journal_draft` | `acct:draft` | Create a draft journal entry |
 | `post_document` | `acct:post` | Post a journal (balance check enforced) |
 | `search_accounts` | `acct:read` | Search accounts by name or code |
+| `list_invoices` | `acct:read` | List organization sales invoices, optionally by status |
+| `list_bills` | `acct:read` | List organization purchase bills, optionally by status |
+| `list_journals` | `acct:read` | List organization journal entries |
+| `list_inventory` | `acct:read` | List inventory products and recent stock moves |
+| `get_profit_loss` | `acct:read` | Get P&L totals for a date range |
+| `get_balance_sheet` | `acct:read` | Get balance sheet totals as of a date |
+| `list_audit_logs` | `acct:read` | List recent organization audit records |
 
 ### Safety Controls (MCP)
 - Risky actions (post, reverse, send, close, admin) create a pending `ApprovalRequest` — a human must approve in the web app before execution

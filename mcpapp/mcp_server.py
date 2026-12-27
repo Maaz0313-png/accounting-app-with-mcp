@@ -24,6 +24,13 @@ from .server import (
     list_permissions as list_permissions_view,
     post_document as post_document_view,
     search_accounts as search_accounts_view,
+    list_invoices as list_invoices_view,
+    list_bills as list_bills_view,
+    list_journals as list_journals_view,
+    list_inventory as list_inventory_view,
+    get_profit_loss as get_profit_loss_view,
+    get_balance_sheet as get_balance_sheet_view,
+    list_audit_logs as list_audit_logs_view,
     whoami as whoami_view,
 )
 
@@ -35,6 +42,13 @@ TOOL_SCOPES = {
     "create_journal_draft": "acct:draft",
     "post_document": "acct:post",
     "search_accounts": "acct:read",
+    "list_invoices": "acct:read",
+    "list_bills": "acct:read",
+    "list_journals": "acct:read",
+    "list_inventory": "acct:read",
+    "get_profit_loss": "acct:read",
+    "get_balance_sheet": "acct:read",
+    "list_audit_logs": "acct:read",
 }
 
 
@@ -79,9 +93,14 @@ def _call_legacy_tool(name: str, arguments: dict[str, Any], user_id: str, organi
     if user is None or not Membership.objects.filter(user=user, organization_id=organization_id).exists():
         raise ToolError("The token's user is no longer a member of this organization.")
 
-    read_only = name in {"whoami", "list_permissions", "get_trial_balance", "search_accounts"}
+    read_only = name in {
+        "whoami", "list_permissions", "get_trial_balance", "search_accounts",
+        "list_invoices", "list_bills", "list_journals", "list_inventory",
+        "get_profit_loss", "get_balance_sheet", "list_audit_logs",
+    }
     request = SimpleNamespace(
         method="GET" if read_only else "POST",
+        path="/mcp",
         session={"org_id": organization_id},
         user=user,
     )
@@ -97,6 +116,13 @@ def _call_legacy_tool(name: str, arguments: dict[str, Any], user_id: str, organi
         "create_journal_draft": create_journal_draft_view,
         "post_document": post_document_view,
         "search_accounts": search_accounts_view,
+        "list_invoices": list_invoices_view,
+        "list_bills": list_bills_view,
+        "list_journals": list_journals_view,
+        "list_inventory": list_inventory_view,
+        "get_profit_loss": get_profit_loss_view,
+        "get_balance_sheet": get_balance_sheet_view,
+        "list_audit_logs": list_audit_logs_view,
     }
     response = handlers[name](request)
     result = json.loads(response.content)
@@ -180,6 +206,41 @@ async def post_document(id: int) -> dict[str, Any]:
 @mcp_server.tool(name="search_accounts", description="Search active organization accounts by code or name.", structured_output=True)
 async def search_accounts(q: str = "") -> dict[str, Any]:
     return await _invoke("search_accounts", {"q": q})
+
+
+@mcp_server.tool(name="list_invoices", description="List organization sales invoices, optionally filtered by status.", structured_output=True)
+async def list_invoices(status: str | None = None) -> dict[str, Any]:
+    return await _invoke("list_invoices", {"status": status} if status else {})
+
+
+@mcp_server.tool(name="list_bills", description="List organization purchase bills, optionally filtered by status.", structured_output=True)
+async def list_bills(status: str | None = None) -> dict[str, Any]:
+    return await _invoke("list_bills", {"status": status} if status else {})
+
+
+@mcp_server.tool(name="list_journals", description="List organization journal entries.", structured_output=True)
+async def list_journals() -> dict[str, Any]:
+    return await _invoke("list_journals")
+
+
+@mcp_server.tool(name="list_inventory", description="List inventory products and recent stock moves.", structured_output=True)
+async def list_inventory() -> dict[str, Any]:
+    return await _invoke("list_inventory")
+
+
+@mcp_server.tool(name="get_profit_loss", description="Get profit and loss totals for a date range.", structured_output=True)
+async def get_profit_loss(from_date: str, to_date: str) -> dict[str, Any]:
+    return await _invoke("get_profit_loss", {"from_date": from_date, "to_date": to_date})
+
+
+@mcp_server.tool(name="get_balance_sheet", description="Get balance sheet totals as of a date.", structured_output=True)
+async def get_balance_sheet(to_date: str | None = None) -> dict[str, Any]:
+    return await _invoke("get_balance_sheet", {"to_date": to_date} if to_date else {})
+
+
+@mcp_server.tool(name="list_audit_logs", description="List recent organization audit records.", structured_output=True)
+async def list_audit_logs() -> dict[str, Any]:
+    return await _invoke("list_audit_logs")
 
 
 application = mcp_server.streamable_http_app(
