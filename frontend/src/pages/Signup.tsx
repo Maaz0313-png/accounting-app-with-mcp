@@ -6,7 +6,7 @@ export default function Signup() {
         <label className="block text-sm">Email</label>
         <input type="email" name="email" className="w-full border p-2 rounded" required />
         <label className="block text-sm">Password</label>
-        <input type="password" name="password" className="w-full border p-2 rounded" required minLength="12" />
+        <input type="password" name="password" className="w-full border p-2 rounded" required minLength={12} />
         <button type="submit" className="bg-indigo-600 text-white px-4 py-2 rounded">Create account</button>
       </form>
     </div>
