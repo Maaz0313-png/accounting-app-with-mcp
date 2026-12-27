@@ -7,12 +7,12 @@ from django.contrib.auth.views import (
     PasswordResetDoneView,
     PasswordResetView,
 )
-from django.shortcuts import get_object_or_404, redirect, render
+from django.shortcuts import redirect
 from django.utils import timezone
 from django_ratelimit.decorators import ratelimit
-from inertia import inertia, render_inertia
+from inertia import render
 
-from .models import AuditLog, Membership, Organization
+from .models import Membership, Organization
 
 
 def _current_org(request):
@@ -26,107 +26,94 @@ def _current_org(request):
     return None
 
 
-@inertia()
 def dashboard(request):
     if not request.user.is_authenticated:
         return redirect("login")
     org = _current_org(request)
-    return {"org": org.name if org else None, "user": request.user.email}
+    return render(request, "Dashboard", {"org": org.name if org else None, "user": request.user.email})
 
 
-@inertia()
 def create_org(request):
-    return {}
+    return render(request, "CreateOrg", {})
 
 
-@inertia()
 def org_settings(request):
     org = _current_org(request)
     if org is None:
         return redirect("create_org")
-    return {"org": {"id": org.id, "name": org.name, "base_currency": org.base_currency,
-                    "timezone": org.timezone, "tax_number": org.tax_number}}
+    return render(request, "OrgSettings", {"org": {"id": org.id, "name": org.name,
+                    "base_currency": org.base_currency, "timezone": org.timezone, "tax_number": org.tax_number}})
 
 
-@inertia()
 def accounts_page(request):
     org = _current_org(request)
-    return {"org": org.name if org else None}
+    return render(request, "Accounts", {"org": org.name if org else None})
 
 
-@inertia()
 def journals_page(request):
     org = _current_org(request)
-    return {"org": org.name if org else None}
+    return render(request, "Journals", {"org": org.name if org else None})
 
 
-@inertia()
 def sales_page(request):
     org = _current_org(request)
-    return {"org": org.name if org else None}
+    return render(request, "Sales", {"org": org.name if org else None})
 
 
-@inertia()
 def purchases_page(request):
     org = _current_org(request)
-    return {"org": org.name if org else None}
+    return render(request, "Purchases", {"org": org.name if org else None})
 
 
-@inertia()
 def banking_page(request):
     org = _current_org(request)
-    return {"org": org.name if org else None}
+    return render(request, "Banking", {"org": org.name if org else None})
 
 
-@inertia()
 def inventory_page(request):
     org = _current_org(request)
-    return {"org": org.name if org else None}
+    return render(request, "Inventory", {"org": org.name if org else None})
 
 
-@inertia()
 def reports_page(request):
     org = _current_org(request)
-    return {"org": org.name if org else None}
+    return render(request, "Reports", {"org": org.name if org else None})
 
 
-@inertia()
 def settings_page(request):
     org = _current_org(request)
-    return {"org": org.name if org else None}
+    return render(request, "Settings", {"org": org.name if org else None})
 
 
-@inertia()
 def approvals_page(request):
     org = _current_org(request)
-    return {"org": org.name if org else None}
+    return render(request, "Approvals", {"org": org.name if org else None})
 
 
-@inertia()
 def connected_agents_page(request):
     org = _current_org(request)
-    return {"org": org.name if org else None}
+    return render(request, "ConnectedAgents", {"org": org.name if org else None})
 
 
-@inertia()
 def audit_log_page(request):
     org = _current_org(request)
-    return {"org": org.name if org else None}
+    return render(request, "AuditLog", {"org": org.name if org else None})
 
 
-@inertia()
 def signup(request):
-    return {}
+    return render(request, "Signup", {})
 
 
-@inertia()
 def login_view(request):
-    return {}
+    if request.method == "POST":
+        return login_post(request)
+    return render(request, "Login", {})
 
 
-@inertia()
 def mfa_verify(request):
-    return {}
+    if request.method == "POST":
+        return mfa_post(request)
+    return render(request, "MfaVerify", {})
 
 
 def logout_view(request):
@@ -140,8 +127,7 @@ def login_post(request):
         return redirect("login")
     email = request.POST.get("email", "").strip().lower()
     password = request.POST.get("password", "")
-    from django.contrib.auth import authenticate as _authenticate
-    user = _authenticate(request, username=email, password=password)
+    user = authenticate(request, username=email, password=password)
     if user is None:
         messages.error(request, "Invalid credentials")
         return redirect("login")
