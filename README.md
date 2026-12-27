@@ -252,6 +252,9 @@ frontend/         # React 19 + Inertia + Vite + Tailwind
 | `INERTIA_SSR_ENABLED = False` | SSR disabled (client-side rendering) |
 | `SESSION_COOKIE_SECURE = True` | Secure session cookies |
 | `ALLOWED_HOSTS = ['*', ...]` | Dev-friendly host list |
+| `CSRF_TRUSTED_ORIGINS` | Extra space-separated HTTPS/HTTP origins allowed to POST OAuth consent forms; for example `https://chatgpt.com http://localhost:8000` |
+
+Django also derives trusted origins from `SITE_URL` plus `http://localhost:8000`, `http://127.0.0.1:8000`, and ChatGPT origins. Restart Uvicorn after changing public host or CSRF settings.
 
 ## Next Steps (Phase 6+)
 

@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -60,6 +61,20 @@ _default_site_url = (
 )
 SITE_URL = os.environ.get("SITE_URL", _default_site_url).rstrip("/")
 MCP_RESOURCE_URI = os.environ.get("MCP_RESOURCE_URI", f"{SITE_URL}/mcp")
+
+_site_origin = f"{urlsplit(SITE_URL).scheme}://{urlsplit(SITE_URL).netloc}"
+CSRF_TRUSTED_ORIGINS = list(dict.fromkeys([
+    _site_origin,
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+    "https://chatgpt.com",
+    "https://chat.openai.com",
+    *[
+        origin.rstrip("/")
+        for origin in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split()
+        if origin.strip()
+    ],
+]))
 OAUTH2_PROVIDER = {
     "DEFAULT_SCOPES": ["acct:read"],
     "SCOPES": {

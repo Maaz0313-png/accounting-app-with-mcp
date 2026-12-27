@@ -146,6 +146,9 @@ class MCPProtocolTests(TransactionTestCase):
 		self.assertTrue(oauth_data["authorization_endpoint"].endswith("/o/authorize/"))
 		self.assertTrue(oauth_data["token_endpoint"].endswith("/o/token/"))
 		self.assertTrue(oauth_data["registration_endpoint"].endswith("/o/register/"))
+		openid = Client().get("/.well-known/openid-configuration")
+		self.assertEqual(openid.status_code, 200)
+		self.assertEqual(openid.json()["issuer"], settings.SITE_URL)
 
 		resource = self.http.get("/.well-known/oauth-protected-resource/mcp")
 		self.assertEqual(resource.status_code, 200)
@@ -237,7 +240,11 @@ class OrganizationAuthorizationTests(TestCase):
 
 		consent_page = client.get("/o/authorize/", authorization)
 		self.assertEqual(consent_page.status_code, 200, consent_page.content)
-		consent = client.post("/o/authorize/", {**authorization, "allow": "on"})
+		consent = client.post(
+			"/o/authorize/",
+			{**authorization, "allow": "on"},
+			headers={"origin": "http://localhost:8000"},
+		)
 		self.assertEqual(consent.status_code, 302, consent.content)
 		self.assertIn("code=", consent["Location"], consent["Location"])
 		grant = Grant.objects.get(user=user, application=application)
