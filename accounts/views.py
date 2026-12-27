@@ -14,7 +14,9 @@ from django.views import View
 from django_ratelimit.decorators import ratelimit
 from inertia import render
 
-from .models import Membership, Organization
+from .models import AuditLog, Membership, Organization
+from common.models import ApprovalRequest
+from oauth2_provider.models import AccessToken
 
 
 def _require_auth(request):
@@ -131,7 +133,8 @@ def approvals_page(request):
     if redir:
         return redir
     org = _current_org(request)
-    return render(request, "Approvals", {"org": org.name if org else None})
+    items = list(ApprovalRequest.objects.filter(organization=org).values("id", "action", "status", "created_at")) if org else []
+    return render(request, "Approvals", {"org": org.name if org else None, "items": items})
 
 
 def connected_agents_page(request):
@@ -139,7 +142,8 @@ def connected_agents_page(request):
     if redir:
         return redir
     org = _current_org(request)
-    return render(request, "ConnectedAgents", {"org": org.name if org else None})
+    grants = list(AccessToken.objects.filter(user=request.user).values("id", "scope", "expires"))
+    return render(request, "ConnectedAgents", {"org": org.name if org else None, "grants": grants})
 
 
 def audit_log_page(request):
@@ -147,7 +151,8 @@ def audit_log_page(request):
     if redir:
         return redir
     org = _current_org(request)
-    return render(request, "AuditLog", {"org": org.name if org else None})
+    logs = list(AuditLog.objects.filter(organization=org).values("id", "action", "source", "created_at").order_by("-created_at")[:100]) if org else []
+    return render(request, "AuditLog", {"org": org.name if org else None, "logs": logs})
 
 
 def signup(request):
