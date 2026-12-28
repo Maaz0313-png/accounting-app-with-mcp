@@ -17,6 +17,12 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 
 from accounts.models import Membership
+from accounts.permissions import has_permission
+from accounts.models import Organization, AuditLog
+from common.approval_service import request_approval, decide_approval
+from common.models import ApprovalRequest
+from ledger.models import JournalEntry
+from decimal import Decimal
 from oauth2_provider.models import AccessToken as DjangoAccessToken
 from .server import (
     create_journal_draft as create_journal_draft_view,
@@ -49,6 +55,11 @@ TOOL_SCOPES = {
     "get_profit_loss": "acct:read",
     "get_balance_sheet": "acct:read",
     "list_audit_logs": "acct:read",
+    "list_pending_approvals": "acct:read",
+    "get_approval": "acct:read",
+    "approve_approval": "acct:admin",
+    "reject_approval": "acct:admin",
+    "cancel_approval": "acct:admin",
 }
 
 
@@ -131,6 +142,59 @@ def _call_legacy_tool(name: str, arguments: dict[str, Any], user_id: str, organi
     return result
 
 
+def _approval_tool(action: str, arguments: dict[str, Any], token: MCPAccessToken) -> dict[str, Any]:
+    user = get_user_model().objects.filter(pk=token.subject).first()
+    organization_id = int((token.claims or {}).get("org_id", 0))
+    org = Organization.objects.filter(pk=organization_id).first()
+    if user is None or org is None or not Membership.objects.filter(user=user, organization=org).exists():
+        raise ToolError("Organization membership is required.")
+    if action == "request_post":
+        if not has_permission(user, org, "journal.post"):
+            raise ToolError("journal.post permission is required.")
+        entry = JournalEntry.objects.filter(pk=arguments.get("id"), organization=org).select_related("period").first()
+        if entry is None:
+            raise ToolError("Journal entry not found in the selected organization.")
+        if entry.period.is_locked or entry.period.is_closed:
+            raise ToolError("Journal period is locked or closed.")
+        debit = sum((line.debit for line in entry.lines.all()), Decimal("0"))
+        credit = sum((line.credit for line in entry.lines.all()), Decimal("0"))
+        if debit != credit or debit == 0:
+            raise ToolError("Journal must be non-empty and balanced before approval.")
+        key = arguments.get("idempotency_key", "")
+        try:
+            approval = request_approval(
+                organization=org, user=user, action="journal.post",
+                payload={"id": arguments["id"]}, idempotency_key=key,
+                mcp_client=token.client_id or "unknown",
+                audit_context={"source": "mcp"},
+            )
+        except ValueError as exc:
+            raise ToolError(str(exc)) from exc
+        return {"approval_id": approval.pk, "status": "pending", "human_required": True}
+    if action == "list":
+        if not has_permission(user, org, "approval.read"):
+            raise ToolError("approval.read permission is required.")
+        rows = ApprovalRequest.objects.filter(organization=org, status="pending").order_by("-created_at")[:100]
+        return {"approvals": [{"id": x.pk, "action": x.action, "status": x.status,
+            "payload": x.payload, "created_at": x.created_at.isoformat()} for x in rows]}
+    if action == "get":
+        if not has_permission(user, org, "approval.read"):
+            raise ToolError("approval.read permission is required.")
+        x = ApprovalRequest.objects.filter(pk=arguments["id"], organization=org).first()
+        if not x:
+            raise ToolError("Approval request not found.")
+        return {"id": x.pk, "action": x.action, "status": x.status, "payload": x.payload, "result": x.result}
+    decision = {"approve": "approved", "reject": "rejected", "cancel": "cancelled"}[action]
+    permission = "approval.approve" if decision == "approved" else "approval.reject"
+    if not has_permission(user, org, permission):
+        raise ToolError(f"{permission} permission is required.")
+    try:
+        x = decide_approval(approval_id=arguments["id"], organization=org, reviewer=user, decision=decision)
+    except (ApprovalRequest.DoesNotExist, JournalEntry.DoesNotExist, ValueError, KeyError) as exc:
+        raise ToolError(str(exc) or "Approval request not found.") from exc
+    return {"id": x.pk, "status": x.status, "result": x.result}
+
+
 async def _invoke(name: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
     token = get_access_token()
     if token is None:
@@ -141,6 +205,11 @@ async def _invoke(name: str, arguments: dict[str, Any] | None = None) -> dict[st
     organization_id = (token.claims or {}).get("org_id")
     if not organization_id:
         raise ToolError("The access token is not bound to an organization.")
+    if name == "post_document":
+        return await sync_to_async(_approval_tool, thread_sensitive=True)("request_post", arguments or {}, token)
+    approval_actions = {"list_pending_approvals": "list", "get_approval": "get", "approve_approval": "approve", "reject_approval": "reject", "cancel_approval": "cancel"}
+    if name in approval_actions:
+        return await sync_to_async(_approval_tool, thread_sensitive=True)(approval_actions[name], arguments or {}, token)
     return await sync_to_async(_call_legacy_tool, thread_sensitive=True)(
         name,
         arguments or {},
@@ -198,9 +267,34 @@ async def create_journal_draft(
     })
 
 
-@mcp_server.tool(name="post_document", description="Post a draft journal entry by ID.", structured_output=True)
-async def post_document(id: int) -> dict[str, Any]:
-    return await _invoke("post_document", {"id": id})
+@mcp_server.tool(name="post_document", description="Request approval to post a balanced journal entry. Does not post until approved.", structured_output=True)
+async def post_document(id: int, idempotency_key: str = "") -> dict[str, Any]:
+    return await _invoke("post_document", {"id": id, "idempotency_key": idempotency_key})
+
+
+@mcp_server.tool(name="list_pending_approvals", description="List pending organization approval requests.", structured_output=True)
+async def list_pending_approvals() -> dict[str, Any]:
+    return await _invoke("list_pending_approvals")
+
+
+@mcp_server.tool(name="get_approval", description="Read an approval request in the selected organization.", structured_output=True)
+async def get_approval(id: int) -> dict[str, Any]:
+    return await _invoke("get_approval", {"id": id})
+
+
+@mcp_server.tool(name="approve_approval", description="Approve and execute the stored proposal exactly once.", structured_output=True)
+async def approve_approval(id: int) -> dict[str, Any]:
+    return await _invoke("approve_approval", {"id": id})
+
+
+@mcp_server.tool(name="reject_approval", description="Reject a pending approval request.", structured_output=True)
+async def reject_approval(id: int) -> dict[str, Any]:
+    return await _invoke("reject_approval", {"id": id})
+
+
+@mcp_server.tool(name="cancel_approval", description="Cancel a pending approval request.", structured_output=True)
+async def cancel_approval(id: int) -> dict[str, Any]:
+    return await _invoke("cancel_approval", {"id": id})
 
 
 @mcp_server.tool(name="search_accounts", description="Search active organization accounts by code or name.", structured_output=True)
@@ -243,23 +337,28 @@ async def list_audit_logs() -> dict[str, Any]:
     return await _invoke("list_audit_logs")
 
 
-application = mcp_server.streamable_http_app(
-    streamable_http_path="/mcp",
-    json_response=True,
-    stateless_http=True,
-    host="0.0.0.0",
-    transport_security=TransportSecuritySettings(
-        allowed_hosts=[
-            urlsplit(settings.SITE_URL).netloc,
-            "localhost:8000",
-            "127.0.0.1:8000",
-        ],
-        allowed_origins=[
-            settings.SITE_URL,
-            "http://localhost:8000",
-            "http://127.0.0.1:8000",
-            "https://chatgpt.com",
-            "https://chat.openai.com",
-        ],
-    ),
-)
+def create_application():
+    """Build a Streamable HTTP app with an independent session-manager lifespan."""
+    return mcp_server.streamable_http_app(
+        streamable_http_path="/mcp",
+        json_response=True,
+        stateless_http=True,
+        host="0.0.0.0",
+        transport_security=TransportSecuritySettings(
+            allowed_hosts=[
+                urlsplit(settings.SITE_URL).netloc,
+                "localhost:8000",
+                "127.0.0.1:8000",
+            ],
+            allowed_origins=[
+                settings.SITE_URL,
+                "http://localhost:8000",
+                "http://127.0.0.1:8000",
+                "https://chatgpt.com",
+                "https://chat.openai.com",
+            ],
+        ),
+    )
+
+
+application = create_application()

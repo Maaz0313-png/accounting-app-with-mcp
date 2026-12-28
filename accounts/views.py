@@ -9,7 +9,7 @@ from django.contrib.auth.views import (
 )
 from django.middleware.csrf import get_token
 from django.shortcuts import redirect
-from django.http import JsonResponse
+from django.http import HttpResponse, HttpResponseForbidden, HttpResponseNotAllowed, JsonResponse
 from django.views import View
 from django_ratelimit.decorators import ratelimit
 from inertia import render
@@ -133,8 +133,31 @@ def approvals_page(request):
     if redir:
         return redir
     org = _current_org(request)
-    items = list(ApprovalRequest.objects.filter(organization=org).values("id", "action", "status", "created_at")) if org else []
+    items = list(ApprovalRequest.objects.filter(organization=org).select_related("requested_by", "reviewed_by").values(
+        "id", "action", "status", "payload", "result", "idempotency_key", "mcp_client", "created_at",
+        "requested_by__email", "reviewed_by__email", "reviewed_at",
+    )) if org else []
     return render(request, "Approvals", {"org": org.name if org else None, "items": items})
+
+
+def approval_decision(request, approval_id, decision):
+    from django.shortcuts import redirect
+    from common.approval_service import decide_approval
+    from accounts.permissions import has_permission
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+    redir = _require_auth(request)
+    if redir:
+        return redir
+    org = _current_org(request)
+    permission = "approval.approve" if decision == "approved" else "approval.reject"
+    if not org or not has_permission(request.user, org, permission):
+        return HttpResponseForbidden()
+    try:
+        decide_approval(approval_id=approval_id, organization=org, reviewer=request.user, decision=decision)
+    except (ApprovalRequest.DoesNotExist, ValueError):
+        return HttpResponse("Approval is no longer pending or was not found.", status=409)
+    return redirect("approvals")
 
 
 def connected_agents_page(request):

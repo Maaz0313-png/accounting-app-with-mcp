@@ -179,6 +179,11 @@ OAuth supports authorization code and refresh-token grants, PKCE `S256`, dynamic
 | `get_trial_balance` | `acct:read` | Trial balance lines |
 | `create_journal_draft` | `acct:draft` | Create a draft journal entry |
 | `post_document` | `acct:post` | Post a journal (balance check enforced) |
+| `list_pending_approvals` | `acct:read` + `approval.read` | List pending approval requests in the selected organization |
+| `get_approval` | `acct:read` + `approval.read` | Read an approval proposal and its result |
+| `approve_approval` | `acct:admin` + `approval.approve` | Atomically approve and execute a supported stored proposal |
+| `reject_approval` | `acct:admin` + `approval.reject` | Reject a pending proposal |
+| `cancel_approval` | `acct:admin` + `approval.reject` | Cancel a pending proposal |
 | `search_accounts` | `acct:read` | Search accounts by name or code |
 | `list_invoices` | `acct:read` | List organization sales invoices, optionally by status |
 | `list_bills` | `acct:read` | List organization purchase bills, optionally by status |
@@ -189,12 +194,12 @@ OAuth supports authorization code and refresh-token grants, PKCE `S256`, dynamic
 | `list_audit_logs` | `acct:read` | List recent organization audit records |
 
 ### Safety Controls (MCP)
-- Risky actions (post, reverse, send, close, admin) create a pending `ApprovalRequest` — a human must approve in the web app before execution
-- Idempotency keys on all writes prevent duplicates on retry
-- Optimistic locking via record version prevents silent overwrites
-- Org ID comes from the token, never from tool input
-- New grants default to `acct:read`; additional scopes require user consent
-- Agents cannot change passwords, MFA, roles, or transfer ownership
+- `post_document` validates organization ownership, journal balance, and period state, then creates a pending `ApprovalRequest`; it does not post immediately.
+- Approval records retain the complete proposed payload, requesting user, MCP client, idempotency key, review actor/time, and execution result.
+- Approval and execution occur in one database transaction; journal posting uses the shared posting service and period checks. Repeated idempotency keys are rejected as conflicts.
+- Organization ID comes from the OAuth token, never from tool input. Approval reads and decisions also check organization membership and model permissions.
+- The current approval executor supports journal posting proposals. The exposed mutation surface remains the tools listed above; the wider REST application domain is not yet fully represented as MCP tools.
+- Agents cannot change passwords, MFA, roles, or transfer ownership through these MCP tools.
 
 ## Security
 

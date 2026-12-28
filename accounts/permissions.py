@@ -18,6 +18,10 @@ SYSTEM_PERMISSIONS = [
     "report.read",
     "period.close",
     "audit.read",
+    "approval.read", "approval.approve", "approval.reject",
+    "sales.update", "sales.send", "purchase.update", "purchase.pay",
+    "journal.approve", "inventory.update", "inventory.adjust",
+    "banking.write", "payroll.write", "payroll.post", "fbr.read", "fbr.submit",
 ]
 
 
